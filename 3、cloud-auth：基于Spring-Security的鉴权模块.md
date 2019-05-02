@@ -1,9 +1,12 @@
 ## 1. 为什么要使用Spring-Security
 选择安全框架，Apache的Shiro已经提供了足够强大且灵活的权限管理功能，它的优势在于简单易于上手。
+
 但若要结合Spring-Cloud微服务框架来使用，就需要考虑功能更多更全更容易与Spring-Cloud整合的Spring-Security了，毕竟Spring-Cloud已经在主流框架中有着不可撼动的地位。
+
 > 本项目采用Spring-Cloud(Spring Boot 2.x)搭建，并考虑了开放接口服务和第三方登录服务，因此从技术选型上来说，提供OAuth2 Server和OAuth2 Client模块的Spring-Security更加适合。
 
 阅读官方文档，能够发现Spring-Security提供的模块特别多：
+
 | 模块 | 说明 |
 | ------ | ------ |
 | spring-security-remoting | 集成 Spring-Remoting的安全校验 |
@@ -90,6 +93,7 @@ public class SecurityConfigurer extends WebSecurityConfigurerAdapter {
 启动后访问服务地址，会跳出Spring自带的登录页面，输入账号密码即可登录成功。
 ### 2.1.  配置PasswordEncoder
 在账号配置中能够看到密码使用了```{noop}```作为前缀，这是一种类似明文密码的写法，但事实上在DaoAuthenticationProvider类中第90行代码```!passwordEncoder.matches(presentedPassword, userDetails.getPassword())```校验密码正确性时，userDetails中的password是```{bcrypt}```开头的，当然这是Spring-Security的默认处理。
+
 它的具体实现是```org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder```，BCrypt这个算法很有趣，首先它足够安全，其次它足够慢，因此需要在安全和效率中间做个取舍，那就是使用够快且和别人的不一样的MD5&SHA-1。
 #### - 借助apache-commons-codec来实现MD5和SHA-1算法。
 ```
@@ -181,6 +185,7 @@ public class SecurityConfigurer extends WebSecurityConfigurerAdapter {
 ```
 ### 2.2.  配置UserDetailsService
 项目需要兼容多种平台的用户，自然单库单表的用户无法满足需求，甚至第三方的登录也需要容纳进来。所以现在的UserDetailsService仅仅只是一个雏形。
+
 **新建用户状态常量类UserStateEnum。**
 ```
 
@@ -341,6 +346,7 @@ public UserDetailsService userDetailsService() {
 
 ### 2.3. 调整登录接口和响应
 到目前为止，登录都是使用Spring的默认接口（“/login”）来实现，它提供了一个简单的登录页面和错误处理。但实际项目应用中，当前后端分离，当APP对接，这个默认接口就显得毫无意义。
+
 重写SecurityConfigurer中的方法configure(HttpSecurity http)
 ```
     @Override
@@ -428,7 +434,9 @@ JsonUtils类参考：[JsonUtils.java](https://github.com/df-zhang/my-spring-clou
 		super(new AntPathRequestMatcher("/login", "POST"));
 	}
 ```
-过滤器拦截所有方法为POST的“/login”请求，并生成了```UsernamePasswordAuthenticationToken```实例（**用户名密码身份验证令牌**），最后调用```AuthenticationManager```（**身份验证管理器**）的方法```authenticate(Authentication authentication)```来进行身份验证。而具体的验证过程则由```AuthenticationProvider```（**身份验证提供者**）来完成。
+过滤器拦截所有方法为POST的“/login”请求，并生成了```UsernamePasswordAuthenticationToken```实例（**用户名密码身份验证令牌**），最后调用```AuthenticationManager```（**身份验证管理器**）的方法```authenticate(Authentication authentication)```来进行身份验证。
+
+而具体的验证过程则由```AuthenticationProvider```（**身份验证提供者**）来完成。
 ```
 public class ProviderManager implements AuthenticationManager, MessageSourceAware,
 		InitializingBean {
@@ -443,6 +451,9 @@ public class ProviderManager implements AuthenticationManager, MessageSourceAwar
 }
 ```
 一般来说```AuthenticationManager```的实现类都会是```ProviderManager ```，```AuthenticationProvider```的实现类则是在配置PasswordEncoder时提到过的```DaoAuthenticationProvider```（**Dao身份验证提供者**）。
+
 当然如果进入调试，会发现中```UsernamePasswordAuthenticationFilter```的```ProviderManager```中并没有任何提供者，而是则是在```ProviderManager```的parent中有一个```DaoAuthenticationProvider```，用户名密码的验证就是在```DaoAuthenticationProvider```中实现的。
+
 这些配置都是在formLogin()之前完成的，若要深究其流程，就需要对Spring-Security有个系统的了解。
+
 ## 3. None
